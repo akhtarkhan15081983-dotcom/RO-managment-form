@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RO Business Master Form</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f4f7f6; padding: 15px; margin: 0; }
+        .form-container { max-width: 550px; background: white; padding: 25px; margin: 20px auto; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #0056b3; margin-bottom: 25px; border-bottom: 2px solid #0056b3; padding-bottom: 10px; }
+        label { font-weight: bold; display: block; margin-top: 15px; color: #333; }
+        input, select { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        .location-status { font-size: 13px; color: #28a745; margin-top: 5px; font-weight: bold; }
+        .pin-section { background: #fff3cd; padding: 15px; border-radius: 4px; margin-top: 20px; border: 1px solid #ffeeba; }
+        button { width: 100%; padding: 12px; background: #0056b3; color: white; border: none; border-radius: 4px; font-size: 16px; font-weight: bold; margin-top: 20px; cursor: pointer; }
+        button:hover { background: #004085; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+<div class="form-container">
+    <h2>💧 RO इंस्टॉलेशन मास्टर फॉर्म</h2>
+    <form id="roForm">
+        
+        <label>कार्ड नंबर (Card No.):</label>
+        <input type="text" name="CardNo" required>
+
+        <label>इंस्टॉलेशन की तारीख (Date of Instalation):</label>
+        <input type="date" name="DateOfInstalation" required>
+
+        <label>ग्राहक का नाम (Customer Name):</label>
+        <input type="text" name="CustomerName" required>
+
+        <label>मोबाइल नंबर (Contact Number):</label>
+        <input type="tel" name="ContactNumber" pattern="[0-9]{10}" placeholder="10 अंकों का नंबर" required>
+
+        <label>RO की फोटो लें (RO Picture):</label>
+        <input type="file" id="picFile" accept="image/*" capture="environment" required>
+
+        <label>RO का वीडियो बनाएं (RO Video - Max 10-15 Sec):</label>
+        <input type="file" id="vidFile" accept="video/*" capture="environment">
+
+        <label>किसने इंस्टॉल किया (Installed By):</label>
+        <select name="InstalledBy" required>
+            <option value="">स्टाफ का नाम चुनें</option>
+            <option value="Staff A">Staff A</option>
+            <option value="Staff B">Staff B</option>
+        </select>
+
+        <label>रेफरल (Reffral):</label>
+        <input type="text" name="Reffral" placeholder="किसने जानकारी दी">
+
+        <label>इंस्टॉलेशन चार्ज (Installation Amount):</label>
+        <input type="number" name="InstallationAmount" required>
+
+        <label>इनपुट TDS (Input TDS):</label>
+        <input type="number" name="InputTDS" required>
+
+        <label>आउटपुट TDS (Output TDS):</label>
+        <input type="number" name="OutputTDS" required>
+
+        <label>महीने का किराया (RENT):</label>
+        <input type="number" name="RENT" value="0" required>
+
+        <!-- लोकेशन और हिडन इनपुट -->
+        <input type="hidden" id="customerLocation" name="CustomerLocation">
+        <div id="statusText" class="location-status">📍 जीपीएस लोकेशन ट्रैक हो रही है...</div>
+
+        <!-- सुरक्षा पिन -->
+        <div class="pin-section">
+            <label style="color: #856404; margin-top: 0;">सुरक्षा स्टाफ पिन (Security PIN):</label>
+            <input type="password" id="staffPin" placeholder="पिन दर्ज करें" required>
+        </div>
+
+        <button type="submit" id="submitBtn" disabled>डेटा एक्सेल में सेव करें</button>
+    </form>
+</div>
+
+<script>
+    const scriptURL = 'YOUR_WEB_APP_URL_HERE'; // 👈 यहाँ अपना नया Apps Script URL डालें
+    const VALID_PIN = "1234"; // 👈 अपना गुप्त पिन यहाँ बदलें
+    
+    const form = document.getElementById('roForm');
+    const btn = document.getElementById('submitBtn');
+    const statusText = document.getElementById('statusText');
+    const locationInput = document.getElementById('customerLocation');
+
+    // जीपीएस ट्रैकिंग
+    window.onload = function() {
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    locationInput.value = `https://google.com{position.coords.latitude},${position.coords.longitude}`;
+                    statusText.innerText = "✅ लाइव लोकेशन ट्रैक हो गई है!";
+                    btn.disabled = false; 
+                },
+                () => {
+                    statusText.innerText = "⚠️ GPS ऑन करें (बिना लोकेशन एंट्री चालू)";
+                    statusText.style.color = "#e67e22";
+                    btn.disabled = false; 
+                },
+                { enableHighAccuracy: true }
+            );
+        }
+    };
+
+    // फाइल को बेस64 में बदलने का फंक्शन
+    const readFileAsBase64 = (file) => {
+        return new Promise((resolve, reject) => {
+            if (!file) resolve({ data: "", type: "", name: "" });
+            const reader = new FileReader();
+            reader.onload = () => resolve({
+                data: reader.result.split(",")[1],
+                type: file.type,
+                name: file.name
+            });
+            reader.onerror = error => reject(error);
+            reader.readAsDataURL(file);
+        });
+    };
+
+    // फॉर्म सबमिशन
+    form.addEventListener('submit', async e => {
+        e.preventDefault();
+        
+        if (document.getElementById('staffPin').value !== VALID_PIN) {
+            alert('❌ गलत पिन!');
+            return;
+        }
+
+        btn.disabled = true;
+        btn.innerText = "फाइलें और डेटा अपलोड हो रहा है, कृपया रुकें...";
+
+        try {
+            const pic = await readFileAsBase64(document.getElementById('picFile').files[0]);
+            const vid = await readFileAsBase64(document.getElementById('vidFile').files[0]);
+
+            const formData = new FormData(form);
+            formData.append("picData", pic.data);
+            formData.append("picType", pic.type);
+            formData.append("picName", pic.name);
+            formData.append("vidData", vid.data);
+            formData.append("vidType", vid.type);
+            formData.append("vidName", vid.name);
+
+            fetch(scriptURL, { method: 'POST', body: formData })
+                .then(res => {
+                    alert('🎉 बधाई हो! सभी 14 कॉलम का डेटा, फोटो और वीडियो के साथ एक्सेल में सेव हो गया है।');
+                    window.location.reload();
+                })
+                .catch(() => {
+                    alert('त्रुटि! फिर से प्रयास करें।');
+                    btn.disabled = false;
+                    btn.innerText = "डेटा एक्सेल में सेव करें";
+                });
+        } catch (err) {
+            alert("फाइल प्रोसेसिंग में दिक्कत आई।");
+            btn.disabled = false;
+        }
+    });
+</script>
+
+</body>
+</html>
